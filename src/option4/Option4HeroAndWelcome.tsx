@@ -11,6 +11,7 @@ import { LanguageSelector } from '../components/LanguageSelector';
 import { Option4NavDrawer } from './Option4NavDrawer';
 import { buildOption2BookingUrl } from './ihotelierBookingConfig';
 import { useLanguage } from '../i18n/LanguageContext';
+import { isCaptureMode, resolvePreviewDevice } from '../presentation/optionsRegistry';
 
 interface Option4HeroAndWelcomeProps {
   onOpenReadMore: () => void;
@@ -79,7 +80,11 @@ export const Option4HeroAndWelcome: React.FC<Option4HeroAndWelcomeProps> = ({
     };
   }, [simplifiedHomepage]);
 
-  const showHeroVideo = !simplifiedHomepage || allowDesktopVideo;
+  const isStaticStage = useMemo(
+    () => resolvePreviewDevice() !== null || isCaptureMode(),
+    []
+  );
+  const showHeroVideo = !isStaticStage && (!simplifiedHomepage || allowDesktopVideo);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 90);
@@ -226,14 +231,12 @@ export const Option4HeroAndWelcome: React.FC<Option4HeroAndWelcomeProps> = ({
           alwaysVisibleMenu ? 'pt-14' : ''
         }`}
       >
-        {simplifiedHomepage && (
-          <img
-            src="/images/opr/hero-aerial-poster.jpg"
-            alt="Aerial view of the Ocean Paradise Resort & Spa Zanzibar swimming pool, beachfront gardens, and makuti umbrellas"
-            referrerPolicy="no-referrer"
-            className="absolute inset-0 w-full h-full object-cover object-center"
-          />
-        )}
+        <img
+          src="/images/opr/hero-aerial-poster.jpg"
+          alt="Aerial view of the Ocean Paradise Resort & Spa Zanzibar swimming pool, beachfront gardens, and makuti umbrellas"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 w-full h-full object-cover object-center"
+        />
         {showHeroVideo && (
           <video
             ref={heroVideoRef}
@@ -259,6 +262,7 @@ export const Option4HeroAndWelcome: React.FC<Option4HeroAndWelcomeProps> = ({
         {showHeroVideo && (
           <button
             type="button"
+            data-video-control="true"
             onClick={toggleHeroVideo}
             aria-label={heroVideoPaused ? 'Play hero background video' : 'Pause hero background video'}
             className={`absolute top-[78px] lg:top-[108px] right-4 sm:right-8 z-20 w-10 h-10 rounded-full bg-[#09152b]/55 hover:bg-[#00afc0] text-white border border-white/20 items-center justify-center transition-colors cursor-pointer ${
@@ -271,6 +275,7 @@ export const Option4HeroAndWelcome: React.FC<Option4HeroAndWelcomeProps> = ({
 
         {/* Fixed Sticky Header on Scroll (always visible when alwaysVisibleMenu is true) */}
         <div
+          data-scrolled-header={alwaysVisibleMenu ? 'always' : 'scroll'}
           className={`fixed top-0 left-0 right-0 z-50 bg-[#1f335c]/96 backdrop-blur-md border-b border-white/10 shadow-md transition-all duration-200 ${
             alwaysVisibleMenu || scrolled
               ? 'translate-y-0 opacity-100'
@@ -758,19 +763,28 @@ export const Option4HeroAndWelcome: React.FC<Option4HeroAndWelcomeProps> = ({
                 aria-label={t.hero.resortFilmTitle}
                 className="group relative block aspect-[3/4] max-w-[260px] w-full mx-auto lg:mx-0 overflow-hidden shadow-xl bg-[#132645] cursor-pointer text-left"
               >
-                <video
-                  src="/assets/aistudio/202392-918066367_tiny_b0cca69b.mp4"
-                  poster="/images/opr/hero-aerial-poster.jpg"
-                  autoPlay
-                  muted
-                  loop
-                  playsInline
-                  preload="auto"
-                  aria-label="Aerial view of Ocean Paradise Resort & Spa Zanzibar swimming pool and makuti umbrellas"
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                >
-                  <source src="/assets/aistudio/202392-918066367_tiny_b0cca69b.mp4" type="video/mp4" />
-                </video>
+                {isStaticStage ? (
+                  <img
+                    src="/images/opr/hero-aerial-poster.jpg"
+                    alt="Aerial view of Ocean Paradise Resort & Spa Zanzibar swimming pool and makuti umbrellas"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <video
+                    src="/assets/aistudio/202392-918066367_tiny_b0cca69b.mp4"
+                    poster="/images/opr/hero-aerial-poster.jpg"
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    preload="auto"
+                    aria-label="Aerial view of Ocean Paradise Resort & Spa Zanzibar swimming pool and makuti umbrellas"
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  >
+                    <source src="/assets/aistudio/202392-918066367_tiny_b0cca69b.mp4" type="video/mp4" />
+                  </video>
+                )}
                 <div
                   className="absolute inset-0 bg-gradient-to-t from-[#09152b]/65 via-[#09152b]/20 to-transparent"
                   aria-hidden="true"

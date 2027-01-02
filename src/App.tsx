@@ -4,6 +4,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { LayoutGrid } from 'lucide-react';
 import { LanguageProvider } from './i18n/LanguageContext';
 import { Option4HomePage } from './option4/Option4HomePage';
 import { Option4RoomsPage } from './option4/Option4RoomsPage';
@@ -14,8 +15,15 @@ import { Option4FaqPage } from './option4/Option4FaqPage';
 import { Option4CampaignPage } from './option4/Option4CampaignPage';
 import { DEFAULT_CAMPAIGN_SLUG, resolveCampaignSlug } from './option4/option4CampaignData';
 import { Option4ContactPage } from './option4/Option4ContactPage';
+import { CoverPage } from './presentation/CoverPage';
+import {
+  AppView,
+  isCaptureMode,
+  OptionId,
+  resolvePreviewDevice,
+} from './presentation/optionsRegistry';
 
-type DesignVersion = 'option1' | 'option2';
+type DesignVersion = OptionId;
 type Option4Page =
   | 'home'
   | 'rooms'
@@ -26,12 +34,18 @@ type Option4Page =
   | 'campaign'
   | 'contact';
 
-function resolveVersionFromLocation(): DesignVersion {
-  if (typeof window === 'undefined') return 'option1';
+function resolveViewFromLocation(): AppView {
+  if (typeof window === 'undefined') return 'cover';
   const path = window.location.pathname.toLowerCase();
   const hash = window.location.hash.toLowerCase();
   const params = new URLSearchParams(window.location.search);
+  const viewParam = params.get('view')?.toLowerCase();
   const optionParam = params.get('option')?.toLowerCase();
+
+  if (viewParam === 'cover') return 'cover';
+  if (viewParam === 'option1' || viewParam === '1') return 'option1';
+  if (viewParam === 'option2' || viewParam === '2') return 'option2';
+
   if (
     optionParam === '2' ||
     optionParam === 'option2' ||
@@ -42,12 +56,35 @@ function resolveVersionFromLocation(): DesignVersion {
   ) {
     return 'option2';
   }
-  return 'option1';
+  if (optionParam === '1' || optionParam === 'option1') {
+    return 'option1';
+  }
+
+  // Deep links directly to subpages open inside Option 1
+  if (
+    path.startsWith('/accommodation') ||
+    path.startsWith('/contact') ||
+    path.startsWith('/locate') ||
+    hash === '#accommodation' ||
+    hash === '#/accommodation' ||
+    hash === '#contact' ||
+    hash === '#contact-us' ||
+    hash === '#/contact'
+  ) {
+    return 'option1';
+  }
+
+  // Inside preview/capture mode default to option1 if no view was specified
+  if (resolvePreviewDevice() !== null || isCaptureMode()) {
+    return 'option1';
+  }
+
+  return 'cover';
 }
 
 function resolvePageFromLocation(): Option4Page {
   if (typeof window === 'undefined') return 'home';
-  const isOpt2 = resolveVersionFromLocation() === 'option2';
+  const isOpt2 = resolveViewFromLocation() === 'option2';
   const path = window.location.pathname.toLowerCase();
   const hash = window.location.hash.toLowerCase();
   if (
@@ -131,10 +168,12 @@ function resolveCampaignSlugFromLocation(): string {
   return DEFAULT_CAMPAIGN_SLUG;
 }
 
-function updateBrowserRoute(version: DesignVersion, page: Option4Page, campaignSlug?: string) {
-  if (typeof window === 'undefined') return;
+function buildRouteUrl(view: AppView, page: Option4Page, campaignSlug?: string): string {
+  if (view === 'cover') {
+    return '/';
+  }
   const targetPath =
-    version === 'option2'
+    view === 'option2'
       ? page === 'rooms'
         ? '/option-2/rooms'
         : page === 'offers'
@@ -149,15 +188,22 @@ function updateBrowserRoute(version: DesignVersion, page: Option4Page, campaignS
                   ? `/option-2/campaign/${resolveCampaignSlug(campaignSlug)}`
                   : page === 'contact'
                     ? '/option-2/contact'
-                    : '/option-2'
+                    : '/'
       : page === 'accommodation'
         ? '/accommodation'
         : page === 'contact'
           ? '/contact'
           : '/';
-  if (window.location.pathname !== targetPath || window.location.search) {
+  return `${targetPath}?view=${encodeURIComponent(view)}`;
+}
+
+function updateBrowserRoute(view: AppView, page: Option4Page, campaignSlug?: string) {
+  if (typeof window === 'undefined') return;
+  const nextUrl = buildRouteUrl(view, page, campaignSlug);
+  const currentUrl = `${window.location.pathname}${window.location.search}`;
+  if (currentUrl !== nextUrl) {
     try {
-      window.history.pushState({ version, page }, '', targetPath);
+      window.history.pushState({ view, page }, '', nextUrl);
     } catch {
       // Ignore history errors in restricted sandboxed contexts
     }
@@ -165,17 +211,33 @@ function updateBrowserRoute(version: DesignVersion, page: Option4Page, campaignS
 }
 
 function AppContent() {
-  const [designVersion, setDesignVersion] = useState<DesignVersion>(() =>
-    resolveVersionFromLocation()
-  );
+  const [previewDevice] = useState(() => resolvePreviewDevice());
+  const [captureActive] = useState(() => isCaptureMode());
+  const isEmbeddedStage = previewDevice !== null || captureActive;
+
+  const [activeView, setActiveView] = useState<AppView>(() => resolveViewFromLocation());
   const [activePage, setActivePage] = useState<Option4Page>(() => resolvePageFromLocation());
   const [campaignSlug, setCampaignSlug] = useState<string>(() => resolveCampaignSlugFromLocation());
   const [accommodationRoomId, setAccommodationRoomId] = useState<string | null>(null);
   const [pendingHomeAction, setPendingHomeAction] = useState<string | null>(null);
 
+  const designVersion: DesignVersion = activeView === 'option2' ? 'option2' : 'option1';
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (previewDevice) {
+      document.documentElement.classList.add('preview-mode');
+      return () => document.documentElement.classList.remove('preview-mode');
+    }
+    if (captureActive) {
+      document.documentElement.classList.add('capture-mode');
+      return () => document.documentElement.classList.remove('capture-mode');
+    }
+  }, [previewDevice, captureActive]);
+
   useEffect(() => {
     const onPopState = () => {
-      setDesignVersion(resolveVersionFromLocation());
+      setActiveView(resolveViewFromLocation());
       setActivePage(resolvePageFromLocation());
       setCampaignSlug(resolveCampaignSlugFromLocation());
     };
@@ -185,6 +247,13 @@ function AppContent() {
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
+    if (activeView === 'cover') {
+      const coverTitle = 'Homepage Options | Ocean Paradise Resort & Spa Zanzibar';
+      document.title = coverTitle;
+      const ogTitleEl = document.querySelector('meta[property="og:title"]');
+      if (ogTitleEl) ogTitleEl.setAttribute('content', coverTitle);
+      return;
+    }
     const isOpt2 = designVersion === 'option2';
     const nextTitle = !isOpt2
       ? 'Ocean Paradise Resort & Spa Zanzibar | Luxury Beachfront Resort'
@@ -230,10 +299,24 @@ function AppContent() {
     } else if (existingRobots && existingRobots.getAttribute('data-campaign-robots') === 'true') {
       existingRobots.remove();
     }
-  }, [designVersion, activePage]);
+  }, [activeView, designVersion, activePage]);
+
+  const openCoverPage = () => {
+    setActiveView('cover');
+    setActivePage('home');
+    updateBrowserRoute('cover', 'home');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const openOption = (next: DesignVersion) => {
+    setActiveView(next);
+    setActivePage('home');
+    updateBrowserRoute(next, 'home', campaignSlug);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
 
   const switchDesignVersion = (next: DesignVersion) => {
-    if (next === designVersion) return;
+    if (activeView === next) return;
     const nextPage: Option4Page =
       next === 'option1' &&
       (activePage === 'rooms' ||
@@ -243,7 +326,7 @@ function AppContent() {
         activePage === 'campaign')
         ? 'home'
         : activePage;
-    setDesignVersion(next);
+    setActiveView(next);
     if (nextPage !== activePage) {
       setActivePage(nextPage);
     }
@@ -311,6 +394,10 @@ function AppContent() {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
   };
+
+  if (activeView === 'cover') {
+    return <CoverPage onOpenOption={openOption} />;
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#1e293b]">
@@ -403,36 +490,48 @@ function AppContent() {
         />
       )}
 
-      {/* Design version switcher */}
-      <nav
-        aria-label="Design version switcher"
-        className="fixed bottom-4 right-4 z-[60] flex items-center gap-1 p-1 bg-[#0b1b3a]/92 backdrop-blur-md border border-white/20 shadow-lg rounded-md"
-      >
-        <button
-          type="button"
-          aria-pressed={designVersion === 'option1'}
-          onClick={() => switchDesignVersion('option1')}
-          className={`px-3.5 py-2 text-xs font-medium rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6ce6f2] ${
-            designVersion === 'option1'
-              ? 'bg-white text-[#0b1b3a]'
-              : 'text-white/85 hover:text-white hover:bg-white/10'
-          }`}
+      {/* Design version switcher (hidden in preview/capture iframes) */}
+      {!isEmbeddedStage && (
+        <nav
+          data-option-switcher="true"
+          aria-label="Design version switcher"
+          className="fixed bottom-4 right-4 z-[60] flex items-center gap-1 p-1 bg-[#0b1b3a]/92 backdrop-blur-md border border-white/20 shadow-lg rounded-md"
         >
-          Option 1
-        </button>
-        <button
-          type="button"
-          aria-pressed={designVersion === 'option2'}
-          onClick={() => switchDesignVersion('option2')}
-          className={`px-3.5 py-2 text-xs font-medium rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6ce6f2] ${
-            designVersion === 'option2'
-              ? 'bg-white text-[#0b1b3a]'
-              : 'text-white/85 hover:text-white hover:bg-white/10'
-          }`}
-        >
-          Option 2
-        </button>
-      </nav>
+          <button
+            type="button"
+            onClick={openCoverPage}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-white/90 hover:text-white hover:bg-white/10 rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6ce6f2]"
+          >
+            <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>All Options</span>
+          </button>
+          <span aria-hidden="true" className="w-px h-4 bg-white/20 mx-0.5" />
+          <button
+            type="button"
+            aria-pressed={designVersion === 'option1'}
+            onClick={() => switchDesignVersion('option1')}
+            className={`px-3.5 py-2 text-xs font-medium rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6ce6f2] ${
+              designVersion === 'option1'
+                ? 'bg-white text-[#0b1b3a]'
+                : 'text-white/85 hover:text-white hover:bg-white/10'
+            }`}
+          >
+            Option 1
+          </button>
+          <button
+            type="button"
+            aria-pressed={designVersion === 'option2'}
+            onClick={() => switchDesignVersion('option2')}
+            className={`px-3.5 py-2 text-xs font-medium rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6ce6f2] ${
+              designVersion === 'option2'
+                ? 'bg-white text-[#0b1b3a]'
+                : 'text-white/85 hover:text-white hover:bg-white/10'
+            }`}
+          >
+            Option 2
+          </button>
+        </nav>
+      )}
     </div>
   );
 }

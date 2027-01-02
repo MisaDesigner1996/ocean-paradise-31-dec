@@ -48,3 +48,128 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Isolated iframe preview mode (?view=<option>&preview=desktop|mobile) */
+html.preview-mode,
+html.preview-mode body {
+  overflow: hidden !important;
+  scroll-behavior: auto !important;
+}
+
+html.preview-mode [data-option-switcher],
+html.preview-mode [data-floating-chrome] {
+  display: none !important;
+}
+
+html.preview-mode *,
+html.preview-mode *::before,
+html.preview-mode *::after {
+  animation-play-state: paused !important;
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+html.preview-mode [data-reveal],
+html.preview-mode [data-scroll-reveal],
+html.preview-mode section,
+html.preview-mode article {
+  opacity: 1 !important;
+  transform: none !important;
+  visibility: visible !important;
+}
+
+html.preview-mode [data-scrolled-header] {
+  transform: translateY(-100%) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+html.preview-mode [data-scrolled-header="always"] {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  transform: none !important;
+  opacity: 1 !important;
+}
+
+html.preview-mode .sticky.top-0,
+html.preview-mode header.sticky {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+}
+
+/* Off-screen 1440px full-page capture stage (?view=<option>&capture=1) */
+html.capture-mode,
+html.capture-mode body {
+  width: 1440px !important;
+  min-width: 1440px !important;
+  max-width: 1440px !important;
+  overflow: visible !important;
+  height: auto !important;
+  scroll-behavior: auto !important;
+  background-color: #ffffff !important;
+}
+
+html.capture-mode #root > div,
+html.capture-mode .min-h-screen {
+  min-height: 0 !important;
+}
+
+html.capture-mode #opt4-hero {
+  height: 738px !important;
+  min-height: 738px !important;
+  max-height: 738px !important;
+}
+
+html.capture-mode [data-option-switcher],
+html.capture-mode [data-floating-chrome],
+html.capture-mode [data-video-control] {
+  display: none !important;
+}
+
+html.capture-mode *,
+html.capture-mode *::before,
+html.capture-mode *::after {
+  animation: none !important;
+  animation-play-state: paused !important;
+  transition: none !important;
+}
+
+html.capture-mode [data-reveal],
+html.capture-mode [data-scroll-reveal],
+html.capture-mode section,
+html.capture-mode article {
+  opacity: 1 !important;
+  transform: none !important;
+  visibility: visible !important;
+}
+
+html.capture-mode [data-scrolled-header] {
+  display: none !important;
+}
+
+html.capture-mode [data-scrolled-header="always"] {
+  display: block !important;
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  transform: none !important;
+  opacity: 1 !important;
+}
+
+html.capture-mode .sticky.top-0,
+html.capture-mode header.sticky {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+}
+
+html.capture-mode video {
+  visibility: hidden !important;
+}
+
